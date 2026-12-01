@@ -20,14 +20,13 @@ public class UsuarioController {
         this.usuarioService = usuarioService;
     }
 
-    @PostMapping("/registro")
+    @PostMapping
     public ResponseEntity<?> registrar(@RequestBody Usuario usuario) {
-        try {
-            Usuario nuevo = usuarioService.registrar(usuario);
-            return ResponseEntity.status(HttpStatus.CREATED).body(nuevo);
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        }
+        return usuarioService.registrar(usuario)
+                .<ResponseEntity<?>>map(nuevo -> ResponseEntity.status(HttpStatus.CREATED)
+                        .body(sinContrasena(nuevo)))
+                .orElseGet(() -> ResponseEntity.badRequest()
+                        .body(Map.of("error", "El RUT ya está registrado")));
     }
 
     @PostMapping("/login")
@@ -36,35 +35,41 @@ public class UsuarioController {
         String contrasena = credenciales.get("contrasena");
 
         return usuarioService.login(rut, contrasena)
-                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .<ResponseEntity<?>>map(usuario -> ResponseEntity.ok(sinContrasena(usuario)))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                         .body(Map.of("error", "Credenciales inválidas")));
     }
 
     @GetMapping
     public List<Usuario> listar() {
-        return usuarioService.listarTodos();
+        return usuarioService.listarTodos().stream()
+                .map(this::sinContrasena)
+                .toList();
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<Usuario> obtener(@PathVariable Integer id) {
-        return usuarioService.buscarPorId(id)
-                .map(ResponseEntity::ok)
+    @GetMapping("/{rut}")
+    public ResponseEntity<Usuario> obtener(@PathVariable String rut) {
+        return usuarioService.buscarPorRut(rut)
+                .map(usuario -> ResponseEntity.ok(sinContrasena(usuario)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    @PutMapping("/{id}")
-    public ResponseEntity<?> actualizar(@PathVariable Integer id, @RequestBody Usuario usuario) {
-        try {
-            return ResponseEntity.ok(usuarioService.actualizar(id, usuario));
-        } catch (RuntimeException e) {
-            return ResponseEntity.notFound().build();
-        }
+    @PutMapping("/{rut}")
+    public ResponseEntity<?> actualizar(@PathVariable String rut, @RequestBody Usuario usuario) {
+        return usuarioService.actualizar(rut, usuario)
+                .<ResponseEntity<?>>map(actualizado -> ResponseEntity.ok(sinContrasena(actualizado)))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@PathVariable Integer id) {
-        usuarioService.eliminar(id);
+    @DeleteMapping("/{rut}")
+    public ResponseEntity<Void> eliminar(@PathVariable String rut) {
+        if (!usuarioService.eliminar(rut)) {
+            return ResponseEntity.notFound().build();
+        }
         return ResponseEntity.noContent().build();
+    }
+
+    private Usuario sinContrasena(Usuario usuario) {
+        return new Usuario(usuario.getId(), usuario.getRut(), usuario.getNombre(), "", usuario.getRol());
     }
 }
