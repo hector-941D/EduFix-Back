@@ -21,7 +21,11 @@ public class TicketController {
     }
 
     @PostMapping
-    public ResponseEntity<Ticket> crear(@RequestBody Ticket ticket) {
+    public ResponseEntity<?> crear(@RequestBody Ticket ticket) {
+        String error = validarTicket(ticket);
+        if (error != null) {
+            return ResponseEntity.badRequest().body(Map.of("error", error));
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(ticketService.crear(ticket));
     }
 
@@ -38,7 +42,11 @@ public class TicketController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Ticket> actualizar(@PathVariable Integer id, @RequestBody Ticket ticket) {
+    public ResponseEntity<?> actualizar(@PathVariable Integer id, @RequestBody Ticket ticket) {
+        String error = validarTicket(ticket);
+        if (error != null) {
+            return ResponseEntity.badRequest().body(Map.of("error", error));
+        }
         try {
             return ResponseEntity.ok(ticketService.actualizar(id, ticket));
         } catch (RuntimeException e) {
@@ -47,9 +55,13 @@ public class TicketController {
     }
 
     @PatchMapping("/{id}/estado")
-    public ResponseEntity<Ticket> actualizarEstado(@PathVariable Integer id, @RequestBody Map<String, String> body) {
+    public ResponseEntity<?> actualizarEstado(@PathVariable Integer id, @RequestBody Map<String, String> body) {
+        String estado = body.get("estado");
+        if (!"Pendiente".equals(estado) && !"Resuelto".equals(estado)) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("error", "El estado debe ser Pendiente o Resuelto"));
+        }
         try {
-            String estado = body.get("estado");
             return ResponseEntity.ok(ticketService.actualizarEstado(id, estado));
         } catch (RuntimeException e) {
             return ResponseEntity.notFound().build();
@@ -60,5 +72,15 @@ public class TicketController {
     public ResponseEntity<Void> eliminar(@PathVariable Integer id) {
         ticketService.eliminar(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private String validarTicket(Ticket ticket) {
+        if (ticket.getTitulo() == null || ticket.getTitulo().isBlank()) {
+            return "El título no puede estar vacío";
+        }
+        if (ticket.getUbicacion() == null || ticket.getUbicacion().isBlank()) {
+            return "La ubicación no puede estar vacía";
+        }
+        return null;
     }
 }

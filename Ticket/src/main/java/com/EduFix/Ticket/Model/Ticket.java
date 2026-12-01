@@ -28,6 +28,6 @@ public class Ticket {
     @Column(nullable = false)
     private String estado = "Pendiente";
 
-    @Column(name = "imagen_uri")
+    @Column(name = "imagen_uri", columnDefinition = "LONGTEXT")
     private String imagenUri;
 }
