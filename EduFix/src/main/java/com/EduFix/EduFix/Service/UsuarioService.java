@@ -18,12 +18,12 @@ public class UsuarioService {
         this.usuarioRepository = usuarioRepository;
     }
 
-    public Usuario registrar(Usuario usuario) {
+    public Optional<Usuario> registrar(Usuario usuario) {
         if (usuarioRepository.existsByRut(usuario.getRut())) {
-            throw new RuntimeException("El RUT ya está registrado");
+            return Optional.empty();
         }
         usuario.setContrasena(passwordEncoder.encode(usuario.getContrasena()));
-        return usuarioRepository.save(usuario);
+        return Optional.of(usuarioRepository.save(usuario));
     }
 
     public Optional<Usuario> login(String rut, String contrasenaPlana) {
@@ -35,26 +35,27 @@ public class UsuarioService {
         return usuarioRepository.findAll();
     }
 
-    public Optional<Usuario> buscarPorId(Integer id) {
-        return usuarioRepository.findById(id);
-    }
-
     public Optional<Usuario> buscarPorRut(String rut) {
         return usuarioRepository.findByRut(rut);
     }
 
-    public Usuario actualizar(Integer id, Usuario datos) {
-        Usuario existente = usuarioRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
-        existente.setNombre(datos.getNombre());
-        existente.setRol(datos.getRol());
-        if (datos.getContrasena() != null && !datos.getContrasena().isBlank()) {
-            existente.setContrasena(passwordEncoder.encode(datos.getContrasena()));
-        }
-        return usuarioRepository.save(existente);
+    public Optional<Usuario> actualizar(String rut, Usuario datos) {
+        return usuarioRepository.findByRut(rut).map(existente -> {
+            existente.setNombre(datos.getNombre());
+            existente.setRol(datos.getRol());
+            if (datos.getContrasena() != null && !datos.getContrasena().isBlank()) {
+                existente.setContrasena(passwordEncoder.encode(datos.getContrasena()));
+            }
+            return usuarioRepository.save(existente);
+        });
     }
 
-    public void eliminar(Integer id) {
-        usuarioRepository.deleteById(id);
+    public boolean eliminar(String rut) {
+        return usuarioRepository.findByRut(rut)
+                .map(usuario -> {
+                    usuarioRepository.delete(usuario);
+                    return true;
+                })
+                .orElse(false);
     }
 }
