@@ -1,5 +1,6 @@
 package com.EduFix.Ticket.Controller;
 
+import com.EduFix.Ticket.Model.Rol;
 import com.EduFix.Ticket.Model.Ticket;
 import com.EduFix.Ticket.Service.TicketService;
 import org.springframework.http.HttpStatus;
@@ -30,8 +31,8 @@ public class TicketController {
     }
 
     @GetMapping
-    public List<Ticket> listar() {
-        return ticketService.listar();
+    public List<Ticket> listar(@RequestParam(value = "creadoPor", required = false) String creadoPor) {
+        return ticketService.listar(creadoPor);
     }
 
     @GetMapping("/{id}")
@@ -55,11 +56,19 @@ public class TicketController {
     }
 
     @PatchMapping("/{id}/estado")
-    public ResponseEntity<?> actualizarEstado(@PathVariable Integer id, @RequestBody Map<String, String> body) {
+    public ResponseEntity<?> actualizarEstado(
+            @PathVariable Integer id,
+            @RequestBody Map<String, String> body,
+            @RequestHeader(value = "X-Rol", required = false) String rolHeader) {
+        Rol rol = obtenerRol(rolHeader);
+        if (rol == null || !rol.puedeCambiarEstado()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Sin permisos"));
+        }
+
         String estado = body.get("estado");
-        if (!"Pendiente".equals(estado) && !"Resuelto".equals(estado)) {
+        if (!"Pendiente".equals(estado) && !"En proceso".equals(estado) && !"Resuelto".equals(estado)) {
             return ResponseEntity.badRequest()
-                    .body(Map.of("error", "El estado debe ser Pendiente o Resuelto"));
+                    .body(Map.of("error", "El estado debe ser Pendiente, En proceso o Resuelto"));
         }
         try {
             return ResponseEntity.ok(ticketService.actualizarEstado(id, estado));
@@ -69,9 +78,24 @@ public class TicketController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@PathVariable Integer id) {
+    public ResponseEntity<?> eliminar(
+            @PathVariable Integer id,
+            @RequestHeader(value = "X-Rol", required = false) String rolHeader) {
+        Rol rol = obtenerRol(rolHeader);
+        if (rol == null || !rol.puedeEliminarTicket()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Sin permisos"));
+        }
         ticketService.eliminar(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private Rol obtenerRol(String rolHeader) {
+        if (rolHeader == null) return null;
+        try {
+            return Rol.desdeTexto(rolHeader);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private String validarTicket(Ticket ticket) {

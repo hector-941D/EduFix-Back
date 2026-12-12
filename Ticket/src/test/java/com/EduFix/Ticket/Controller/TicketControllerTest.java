@@ -75,13 +75,28 @@ class TicketControllerTest {
     void actualizarEstadoInvalidoDevuelve400() throws Exception {
         mockMvc.perform(patch("/api/tickets/1/estado")
                         .contentType(APPLICATION_JSON)
+                        .header("X-Rol", "MANTENIMIENTO")
                         .content("""
                                 {
-                                  "estado": "En proceso"
+                                  "estado": "Cerrado"
                                 }
                                 """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("El estado debe ser Pendiente o Resuelto"));
+                .andExpect(jsonPath("$.error").value("El estado debe ser Pendiente, En proceso o Resuelto"));
+    }
+
+    @Test
+    void actualizarEstadoSinPermisoDevuelve403() throws Exception {
+        mockMvc.perform(patch("/api/tickets/1/estado")
+                        .contentType(APPLICATION_JSON)
+                        .header("X-Rol", "SOLICITANTE")
+                        .content("""
+                                {
+                                  "estado": "Resuelto"
+                                }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("Sin permisos"));
     }
 
     @Test
@@ -90,6 +105,7 @@ class TicketControllerTest {
 
         mockMvc.perform(patch("/api/tickets/1/estado")
                         .contentType(APPLICATION_JSON)
+                        .header("X-Rol", "MANTENIMIENTO")
                         .content("""
                                 {
                                   "estado": "Resuelto"
@@ -99,7 +115,21 @@ class TicketControllerTest {
                 .andExpect(jsonPath("$.estado").value("Resuelto"));
     }
 
+    @Test
+    void eliminarSinPermisoDevuelve403() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/tickets/1")
+                        .header("X-Rol", "MANTENIMIENTO"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void eliminarConAdminDevuelve204() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/tickets/1")
+                        .header("X-Rol", "ADMINISTRADOR"))
+                .andExpect(status().isNoContent());
+    }
+
     private Ticket ticketResuelto() {
-        return new Ticket(1, "Fuga de agua", "Sala 1", "Descripción", "Resuelto", null);
+        return new Ticket(1, "Fuga de agua", "Sala 1", "Descripción", "Resuelto", null, "11-1");
     }
 }

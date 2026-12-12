@@ -1,5 +1,6 @@
 package com.EduFix.EduFix.Controller;
 
+import com.EduFix.EduFix.Model.Rol;
 import com.EduFix.EduFix.Model.Usuario;
 import com.EduFix.EduFix.Service.UsuarioService;
 import org.springframework.http.HttpStatus;
@@ -22,11 +23,15 @@ public class UsuarioController {
 
     @PostMapping
     public ResponseEntity<?> registrar(@RequestBody Usuario usuario) {
-        return usuarioService.registrar(usuario)
-                .<ResponseEntity<?>>map(nuevo -> ResponseEntity.status(HttpStatus.CREATED)
-                        .body(sinContrasena(nuevo)))
-                .orElseGet(() -> ResponseEntity.badRequest()
-                        .body(Map.of("error", "El RUT ya está registrado")));
+        try {
+            return usuarioService.registrar(usuario)
+                    .<ResponseEntity<?>>map(nuevo -> ResponseEntity.status(HttpStatus.CREATED)
+                            .body(sinContrasena(nuevo)))
+                    .orElseGet(() -> ResponseEntity.badRequest()
+                            .body(Map.of("error", "El RUT ya está registrado")));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
     @PostMapping("/login")
@@ -41,10 +46,14 @@ public class UsuarioController {
     }
 
     @GetMapping
-    public List<Usuario> listar() {
-        return usuarioService.listarTodos().stream()
+    public ResponseEntity<?> listar(@RequestHeader(value = "X-Rol", required = false) String rolHeader) {
+        if (!esAdmin(rolHeader)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Sin permisos"));
+        }
+        List<Usuario> usuarios = usuarioService.listarTodos().stream()
                 .map(this::sinContrasena)
                 .toList();
+        return ResponseEntity.ok(usuarios);
     }
 
     @GetMapping("/{rut}")
@@ -56,9 +65,30 @@ public class UsuarioController {
 
     @PutMapping("/{rut}")
     public ResponseEntity<?> actualizar(@PathVariable String rut, @RequestBody Usuario usuario) {
-        return usuarioService.actualizar(rut, usuario)
-                .<ResponseEntity<?>>map(actualizado -> ResponseEntity.ok(sinContrasena(actualizado)))
-                .orElseGet(() -> ResponseEntity.notFound().build());
+        try {
+            return usuarioService.actualizar(rut, usuario)
+                    .<ResponseEntity<?>>map(actualizado -> ResponseEntity.ok(sinContrasena(actualizado)))
+                    .orElseGet(() -> ResponseEntity.notFound().build());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/{rut}/rol")
+    public ResponseEntity<?> cambiarRol(
+            @PathVariable String rut,
+            @RequestBody Map<String, String> body,
+            @RequestHeader(value = "X-Rol", required = false) String rolHeader) {
+        if (!esAdmin(rolHeader)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Sin permisos"));
+        }
+        try {
+            return usuarioService.cambiarRol(rut, body.get("rol"))
+                    .<ResponseEntity<?>>map(actualizado -> ResponseEntity.ok(sinContrasena(actualizado)))
+                    .orElseGet(() -> ResponseEntity.notFound().build());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
     @DeleteMapping("/{rut}")
@@ -67,6 +97,15 @@ public class UsuarioController {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.noContent().build();
+    }
+
+    private boolean esAdmin(String rolHeader) {
+        if (rolHeader == null) return false;
+        try {
+            return Rol.desdeTexto(rolHeader) == Rol.ADMINISTRADOR;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     private Usuario sinContrasena(Usuario usuario) {

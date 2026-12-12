@@ -11,7 +11,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -22,6 +24,7 @@ import static org.mockito.Mockito.when;
 class UsuarioServiceTest {
 
     @Mock
+    
     private UsuarioRepository usuarioRepository;
 
     @InjectMocks
@@ -31,7 +34,7 @@ class UsuarioServiceTest {
 
     @Test
     void registrarGuardaLaContrasenaConBCrypt() {
-        Usuario usuario = new Usuario(null, "12345678-9", "Ana", "secreta", "alumno");
+        Usuario usuario = new Usuario(null, "12345678-9", "Ana", "secreta", "SOLICITANTE");
         when(usuarioRepository.existsByRut(usuario.getRut())).thenReturn(false);
         when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -44,8 +47,20 @@ class UsuarioServiceTest {
     }
 
     @Test
+    void registrarFuerzaRolSolicitanteAunqueEnvienOtro() {
+        Usuario usuario = new Usuario(null, "12345678-9", "Ana", "secreta", "ADMINISTRADOR");
+        when(usuarioRepository.existsByRut(usuario.getRut())).thenReturn(false);
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Optional<Usuario> resultado = usuarioService.registrar(usuario);
+
+        assertTrue(resultado.isPresent());
+        assertEquals("SOLICITANTE", resultado.get().getRol());
+    }
+
+    @Test
     void registrarRutDuplicadoNoGuardaUsuario() {
-        Usuario usuario = new Usuario(null, "12345678-9", "Ana", "secreta", "alumno");
+        Usuario usuario = new Usuario(null, "12345678-9", "Ana", "secreta", "SOLICITANTE");
         when(usuarioRepository.existsByRut(usuario.getRut())).thenReturn(true);
 
         Optional<Usuario> resultado = usuarioService.registrar(usuario);
@@ -74,13 +89,41 @@ class UsuarioServiceTest {
         assertTrue(resultado.isEmpty());
     }
 
+    @Test
+    void cambiarRolActualizaCuandoRolEsValido() {
+        Usuario existente = new Usuario(1, "12345678-9", "Ana", passwordEncoder.encode("secreta"), "SOLICITANTE");
+        when(usuarioRepository.findByRut("12345678-9")).thenReturn(Optional.of(existente));
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Optional<Usuario> resultado = usuarioService.cambiarRol("12345678-9", "SUPERVISOR");
+
+        assertTrue(resultado.isPresent());
+        assertEquals("SUPERVISOR", resultado.get().getRol());
+    }
+
+    @Test
+    void cambiarRolLanzaExcepcionSiRolEsInvalido() {
+        assertThrows(IllegalArgumentException.class, () -> usuarioService.cambiarRol("12345678-9", "NO_EXISTE"));
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void actualizarConRolInvalidoLanzaExcepcion() {
+        Usuario existente = new Usuario(1, "12345678-9", "Ana", passwordEncoder.encode("secreta"), "SOLICITANTE");
+        when(usuarioRepository.findByRut("12345678-9")).thenReturn(Optional.of(existente));
+
+        Usuario datos = new Usuario(null, "12345678-9", "Ana", "", "ROL_FALSO");
+
+        assertThrows(IllegalArgumentException.class, () -> usuarioService.actualizar("12345678-9", datos));
+    }
+
     private Usuario usuarioConContrasena(String contrasena) {
         return new Usuario(
                 1,
                 "12345678-9",
                 "Ana",
                 passwordEncoder.encode(contrasena),
-                "alumno"
+                "SOLICITANTE"
         );
     }
 }

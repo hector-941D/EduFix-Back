@@ -30,4 +30,7 @@ public class Ticket {
 
     @Column(name = "imagen_uri", columnDefinition = "LONGTEXT")
     private String imagenUri;
+
+    @Column(name = "creado_por")
+    private String creadoPor;
 }

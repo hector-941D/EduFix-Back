@@ -23,7 +23,10 @@ public class TicketService {
         return ticketRepository.save(ticket);
     }
 
-    public List<Ticket> listar() {
+    public List<Ticket> listar(String creadoPor) {
+        if (creadoPor != null && !creadoPor.isBlank()) {
+            return ticketRepository.findAllByCreadoPorOrderByIdDesc(creadoPor);
+        }
         return ticketRepository.findAllByOrderByIdDesc();
     }
 
