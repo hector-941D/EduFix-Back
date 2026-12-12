@@ -42,7 +42,7 @@ class UsuarioControllerTest {
                                   "rut": "12345678-9",
                                   "nombre": "Ana",
                                   "contrasena": "secreta",
-                                  "rol": "alumno"
+                                  "rol": "ADMINISTRADOR"
                                 }
                                 """))
                 .andExpect(status().isCreated())
@@ -97,6 +97,65 @@ class UsuarioControllerTest {
                                 }
                                 """))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void listarSinRolAdminDevuelve403() throws Exception {
+        mockMvc.perform(get("/api/usuarios")
+                        .header("X-Rol", "SOLICITANTE"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("Sin permisos"));
+    }
+
+    @Test
+    void listarConRolAdminDevuelve200() throws Exception {
+        when(usuarioService.listarTodos()).thenReturn(java.util.List.of(usuario()));
+
+        mockMvc.perform(get("/api/usuarios")
+                        .header("X-Rol", "ADMINISTRADOR"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].contrasena").value(""));
+    }
+
+    @Test
+    void cambiarRolSinPermisoDevuelve403() throws Exception {
+        mockMvc.perform(put("/api/usuarios/12345678-9/rol")
+                        .contentType(APPLICATION_JSON)
+                        .header("X-Rol", "SOLICITANTE")
+                        .content("""
+                                { "rol": "SUPERVISOR" }
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void cambiarRolConAdminDevuelve200() throws Exception {
+        Usuario actualizado = new Usuario(1, "12345678-9", "Ana", "$2a$hash", "SUPERVISOR");
+        when(usuarioService.cambiarRol("12345678-9", "SUPERVISOR")).thenReturn(Optional.of(actualizado));
+
+        mockMvc.perform(put("/api/usuarios/12345678-9/rol")
+                        .contentType(APPLICATION_JSON)
+                        .header("X-Rol", "ADMINISTRADOR")
+                        .content("""
+                                { "rol": "SUPERVISOR" }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rol").value("SUPERVISOR"))
+                .andExpect(jsonPath("$.contrasena").value(""));
+    }
+
+    @Test
+    void cambiarRolInvalidoDevuelve400() throws Exception {
+        when(usuarioService.cambiarRol("12345678-9", "NOPE")).thenThrow(new IllegalArgumentException("Rol inválido: NOPE"));
+
+        mockMvc.perform(put("/api/usuarios/12345678-9/rol")
+                        .contentType(APPLICATION_JSON)
+                        .header("X-Rol", "ADMINISTRADOR")
+                        .content("""
+                                { "rol": "NOPE" }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Rol inválido: NOPE"));
     }
 
     @Test
@@ -170,6 +229,6 @@ class UsuarioControllerTest {
     }
 
     private Usuario usuario() {
-        return new Usuario(1, "12345678-9", "Ana", "$2a$hash", "alumno");
+        return new Usuario(1, "12345678-9", "Ana", "$2a$hash", "SOLICITANTE");
     }
 }
