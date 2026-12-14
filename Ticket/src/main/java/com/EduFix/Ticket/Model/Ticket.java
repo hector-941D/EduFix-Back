@@ -28,7 +28,7 @@ public class Ticket {
     @Column(nullable = false)
     private String estado = "Pendiente";
 
-    @Column(name = "imagen_uri", columnDefinition = "LONGTEXT")
+    @Column(name = "imagen_uri", columnDefinition = "TEXT")
     private String imagenUri;
 
     @Column(name = "creado_por")
