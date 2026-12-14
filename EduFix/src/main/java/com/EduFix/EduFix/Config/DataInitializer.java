@@ -22,7 +22,8 @@ public class DataInitializer {
                         rutAdmin,
                         "Administrador EduFix",
                         encoder.encode("Admin123"),
-                        Rol.ADMINISTRADOR.name()
+                        Rol.ADMINISTRADOR.name(),
+                        false
                 );
                 usuarioRepository.save(admin);
             }

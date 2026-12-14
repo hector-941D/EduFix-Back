@@ -2,6 +2,7 @@ package com.EduFix.EduFix.Controller;
 
 import com.EduFix.EduFix.Model.Rol;
 import com.EduFix.EduFix.Model.Usuario;
+import com.EduFix.EduFix.Service.ContrasenaIncorrectaException;
 import com.EduFix.EduFix.Service.UsuarioService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -43,6 +44,29 @@ public class UsuarioController {
                 .<ResponseEntity<?>>map(usuario -> ResponseEntity.ok(sinContrasena(usuario)))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                         .body(Map.of("error", "Credenciales inválidas")));
+    }
+
+    @PostMapping("/recuperar")
+    public ResponseEntity<?> recuperarContrasena(@RequestBody Map<String, String> body) {
+        return usuarioService.recuperarContrasena(body.get("rut"))
+                .<ResponseEntity<?>>map(temporal -> ResponseEntity.ok(Map.of("contrasenaTemporal", temporal)))
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(Map.of("error", "No existe un usuario con ese RUT")));
+    }
+
+    @PutMapping("/{rut}/contrasena")
+    public ResponseEntity<?> cambiarContrasena(
+            @PathVariable String rut,
+            @RequestBody Map<String, String> body) {
+        try {
+            return usuarioService.cambiarContrasena(rut, body.get("contrasenaActual"), body.get("contrasenaNueva"))
+                    .<ResponseEntity<?>>map(actualizado -> ResponseEntity.ok(sinContrasena(actualizado)))
+                    .orElseGet(() -> ResponseEntity.notFound().build());
+        } catch (ContrasenaIncorrectaException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
     @GetMapping
@@ -109,6 +133,13 @@ public class UsuarioController {
     }
 
     private Usuario sinContrasena(Usuario usuario) {
-        return new Usuario(usuario.getId(), usuario.getRut(), usuario.getNombre(), "", usuario.getRol());
+        return new Usuario(
+                usuario.getId(),
+                usuario.getRut(),
+                usuario.getNombre(),
+                "",
+                usuario.getRol(),
+                Boolean.TRUE.equals(usuario.getDebeCambiarContrasena())
+        );
     }
 }
